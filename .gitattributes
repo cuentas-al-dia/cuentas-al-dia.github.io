@@ -1,0 +1,3 @@
+# Saltos de línea de Linux en todo: los scripts y los ganchos corren con sh.
+* text=auto eol=lf
+*.png binary

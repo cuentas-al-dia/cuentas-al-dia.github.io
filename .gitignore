@@ -1,0 +1,10 @@
+# Carpetas vacías que sirven de punto de montaje a los volúmenes del contenedor.
+node_modules/
+dist/
+test-results/
+playwright-report/
+
+# Nunca en el repositorio.
+.env
+.env.*
+*.log
