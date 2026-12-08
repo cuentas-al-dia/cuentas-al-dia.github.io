@@ -1,0 +1,25 @@
+# Lista blanca de archivos (regla 3 de 03-herramientas.md §4; revisión I0-6).
+# Un archivo que no coincida con ninguna línea hace fallar los ganchos pre-commit y pre-push,
+# y la CI desde la etapa E, en cada commit de la historia. También fallan los enlaces y los submódulos.
+# Sintaxis: una ruta por línea; * es cualquier texto sin /, y ** cualquier número de carpetas.
+# Cambiar esta lista es tocar una ruta sensible.
+README.md
+.gitignore
+.gitattributes
+.npmrc
+package.json
+package-lock.json
+compose.yaml
+entorno/Dockerfile
+entorno/Dockerfile.dockerignore
+entorno/playwright.mjs
+entorno/verificar.sh
+entorno/chromium.txt
+scripts/revisar-bloqueo.mjs
+scripts/revisar-archivos.mjs
+scripts/servir.mjs
+scripts/ganchos/pre-commit
+scripts/ganchos/pre-push
+seguridad/archivos-permitidos.txt
+seguridad/rutas-sensibles.txt
+seguridad/correo-autor.txt

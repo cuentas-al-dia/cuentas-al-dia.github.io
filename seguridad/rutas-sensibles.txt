@@ -1,0 +1,15 @@
+# Rutas sensibles (03-herramientas.md §4; revisión I0-5). Un cambio en ellas necesita una
+# revisión registrada antes del "publique". El registro (seguridad/revisiones.json) y la regla
+# de la CI que lo exige llegan en la etapa E. Misma sintaxis que archivos-permitidos.txt.
+.github/**
+compose.yaml
+entorno/**
+.npmrc
+.gitattributes
+package.json
+package-lock.json
+scripts/**
+seguridad/**
+# Desde la etapa D: la plantilla de index.html, la política aprobada, el service worker,
+# el worker de SQLite y el script contra marcos. Desde I1: la sincronización, la importación
+# y la autorización con Google.

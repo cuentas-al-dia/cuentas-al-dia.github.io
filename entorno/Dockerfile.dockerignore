@@ -1,0 +1,5 @@
+# Al contexto de construcción solo entran estos tres archivos.
+*
+!.npmrc
+!package-lock.json
+!entorno/playwright.mjs

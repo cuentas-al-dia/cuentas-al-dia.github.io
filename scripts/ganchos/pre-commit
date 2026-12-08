@@ -1,0 +1,4 @@
+#!/bin/sh
+# Lista blanca de archivos y autoría del commit que va a crearse (03-herramientas.md §4, reglas 1 y 3).
+# Se copia a .git/hooks/, y el envoltorio del repositorio de documentos compara su SHA-256.
+exec node scripts/revisar-archivos.mjs pre-commit

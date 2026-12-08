@@ -1,0 +1,73 @@
+# Entorno de desarrollo de la app. Ver 03-herramientas.md §3 en el repositorio de documentos.
+# Se lanza solo con el envoltorio (.claude/contenedor.mjs de ese repositorio), que fija este
+# archivo, entorno/, .npmrc y los ganchos por su SHA-256.
+# Regla de fondo: la carpeta de la app entra en solo lectura y el código de terceros corre sin
+# red. El contenedor no escribe en el disco de Windows, salvo package.json y package-lock.json
+# en el servicio deps.
+name: finanzas-personal
+
+x-base: &base
+  image: finanzas-personal-dev:local
+  pull_policy: never
+  user: "1000:1000"
+  working_dir: /app
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-app: &app
+  type: bind
+  source: .
+  target: /app
+  read_only: true
+
+services:
+  # npm ci, después de revisar la edad, el origen y la integridad del archivo de bloqueo.
+  # Tiene red, pero con ignore-scripts y allow-git=none no ejecuta código de los paquetes.
+  instalar:
+    <<: *base
+    build:
+      context: .
+      dockerfile: entorno/Dockerfile
+    volumes:
+      - *app
+      - node_modules:/app/node_modules
+      - npm-cache:/home/node/.npm
+    command: ["sh", "-c", "node scripts/revisar-bloqueo.mjs && npm ci && npm audit signatures"]
+
+  # Compilar, probar y verificar: sin red y con node_modules en solo lectura.
+  sinred:
+    <<: *base
+    network_mode: none
+    volumes:
+      - *app
+      - node_modules:/app/node_modules:ro
+      - dist:/app/dist
+      - test-results:/app/test-results
+
+  # Servidor estático propio sobre dist, sin node_modules. Publica solo en 127.0.0.1.
+  servir:
+    <<: *base
+    volumes:
+      - *app
+      - dist:/app/dist:ro
+    ports: ["127.0.0.1:8080:8080"]
+    command: ["node", "scripts/servir.mjs"]
+
+  # Agregar una dependencia: solo resuelve y escribe package.json y package-lock.json.
+  deps:
+    <<: *base
+    volumes:
+      - *app
+      - type: bind
+        source: ./package.json
+        target: /app/package.json
+      - type: bind
+        source: ./package-lock.json
+        target: /app/package-lock.json
+
+volumes:
+  node_modules: {}
+  npm-cache: {}
+  dist: {}
+  test-results: {}

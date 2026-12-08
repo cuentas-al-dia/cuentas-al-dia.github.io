@@ -1,0 +1,5 @@
+#!/bin/sh
+# Lo mismo que pre-commit, sobre toda la historia de lo que va a salir, y el remoto sin usuario@.
+# Es lo único que actúa antes de que un dato sea público: trabajo es público desde el push.
+# Se copia a .git/hooks/, y el envoltorio del repositorio de documentos compara su SHA-256.
+exec node scripts/revisar-archivos.mjs pre-push "$1" "$2"
