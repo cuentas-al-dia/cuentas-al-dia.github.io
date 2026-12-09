@@ -9,6 +9,8 @@ const ESPERA_BASE = { timeout: 20_000 };
 // Violaciones de la política (evento securitypolicyviolation) y errores de la consola.
 test.beforeEach(async ({ context }, info) => {
   info.errores = [];
+  info.advertencias = [];
+  context.on('console', (m) => { if (m.type() === 'warning') info.advertencias.push(m.text()); });
   await context.addInitScript(() => {
     globalThis.__violaciones = [];
     document.addEventListener('securitypolicyviolation', (e) => {
@@ -34,6 +36,7 @@ test('abre sin violaciones y muestra la versión, el almacenamiento y la base (C
   await page.evaluate(() => navigator.serviceWorker.ready);
   expect(await violaciones(page)).toEqual([]);
   expect(info.errores).toEqual([]);
+  console.log(`Advertencias de la consola (${info.advertencias.length}): ${JSON.stringify(info.advertencias)}`);
 });
 
 test('C6: el worker compila sqlite3.wasm desde su propia carpeta, sin wasm-unsafe-eval', async ({ page, context }) => {
