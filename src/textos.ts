@@ -4,7 +4,7 @@ export const textos = {
   nombre: 'Finanzas',
   nombreCorto: 'Finanzas',
   descripcion: 'Tus finanzas personales, guardadas en tu equipo.',
-  titulo: 'Estado de la app',
+  titulo: 'Estado de la app · prueba de actualización 1',
   version: 'Versión',
   almacenamiento: 'Almacenamiento permanente',
   almacenamientoSi: 'Concedido: el navegador no borra los datos por falta de espacio',
