@@ -7,9 +7,6 @@ import { textos } from './textos.ts';
 
 type EstadoAlmacenamiento = 'pidiendo' | 'si' | 'no' | 'no-disponible';
 
-// Prueba del paso 9 de la etapa E (GH006): la regla 4 debe fallar aquí. Se revierte en el commit siguiente.
-export const pruebaGh006 = 'innerHTML';
-
 const leerVersion = () => document.querySelector('meta[name="version-app"]')?.getAttribute('content') ?? '';
 
 // persist() se pide al primer uso (D-023); después solo se consulta.
