@@ -7,7 +7,7 @@
   "type": "module",
   "dependencies": {
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
-    "preact": "11.2.0"
+    "preact": "11.3.0"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
