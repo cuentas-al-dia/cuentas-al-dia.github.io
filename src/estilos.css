@@ -1,0 +1,143 @@
+/* Valores de diseño provisionales: una base neutra hasta que David elija la identidad visual en I1
+   (06-plan-etapa-d.md, opción a). Toda regla de abajo usa solo estas variables. */
+:root {
+  --fuente: system-ui, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --color-fondo: #f6f7f4;
+  --color-superficie: #ffffff;
+  --color-texto: #17201d;
+  --color-texto-suave: #4a5651;
+  --color-borde: #c9d1cc;
+  --color-acento: #1d3a34;
+  --color-sobre-acento: #ffffff;
+  --color-aviso-fondo: #fff4d6;
+  --color-aviso-borde: #8a6a00;
+  --color-foco: #0b57d0;
+  --espacio-1: 0.25rem;
+  --espacio-2: 0.5rem;
+  --espacio-3: 1rem;
+  --espacio-4: 1.5rem;
+  --espacio-5: 2.5rem;
+  --radio: 6px;
+  --ancho-maximo: 40rem;
+  --objetivo-minimo: 48px;
+  --texto-chico: 0.875rem;
+  --texto-titulo: 1.375rem;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-fondo: #121816;
+    --color-superficie: #1b2320;
+    --color-texto: #e6ece9;
+    --color-texto-suave: #a9b5b0;
+    --color-borde: #3a4642;
+    --color-acento: #8fc7b8;
+    --color-sobre-acento: #0d1513;
+    --color-aviso-fondo: #33290a;
+    --color-aviso-borde: #e0c25c;
+    --color-foco: #8ab4f8;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font-family: var(--fuente);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+main,
+.pagina {
+  max-width: var(--ancho-maximo);
+  margin: 0 auto;
+  padding: var(--espacio-4) var(--espacio-3) var(--espacio-5);
+}
+
+h1 {
+  font-size: var(--texto-titulo);
+  margin: 0 0 var(--espacio-4);
+}
+
+.estado {
+  margin: 0;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+}
+
+.estado > div {
+  padding: var(--espacio-3);
+}
+
+.estado > div + div {
+  border-top: 1px solid var(--color-borde);
+}
+
+.estado dt {
+  color: var(--color-texto-suave);
+  font-size: var(--texto-chico);
+}
+
+.estado dd {
+  margin: var(--espacio-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.aviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-3);
+  margin-bottom: var(--espacio-4);
+  padding: var(--espacio-3);
+  background: var(--color-aviso-fondo);
+  border: 1px solid var(--color-aviso-borde);
+  border-radius: var(--radio);
+}
+
+.aviso p {
+  margin: 0;
+  flex: 1 1 12rem;
+}
+
+button {
+  min-height: var(--objetivo-minimo);
+  min-width: var(--objetivo-minimo);
+  padding: var(--espacio-2) var(--espacio-4);
+  border: 0;
+  border-radius: var(--radio);
+  background: var(--color-acento);
+  color: var(--color-sobre-acento);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+}
+
+footer {
+  margin-top: var(--espacio-4);
+  font-size: var(--texto-chico);
+  color: var(--color-texto-suave);
+}
+
+footer a {
+  display: inline-block;
+  min-height: var(--objetivo-minimo);
+  padding: var(--espacio-3) var(--espacio-2) var(--espacio-3) 0;
+  margin-right: var(--espacio-3);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: 2px;
+}

@@ -1,0 +1,5 @@
+/* Contra el clickjacking (01-arquitectura.md §5): la página queda oculta hasta que
+   contra-marcos.ts confirma que no está dentro de un marco. */
+html:not(.fuera-de-marco) {
+  display: none !important;
+}

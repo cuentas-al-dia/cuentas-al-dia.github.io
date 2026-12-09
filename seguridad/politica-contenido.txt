@@ -1,0 +1,16 @@
+# Política de contenido aprobada (01-arquitectura.md §5.1), una directiva por línea.
+# scripts/compilar.mjs la pone como primer elemento de <head> de cada HTML y la compara, directiva
+# por directiva, con lo compilado. Cambiarla es tocar una ruta sensible: pide revisión de seguridad.
+default-src 'none'
+script-src 'self' https://accounts.google.com/gsi/client
+connect-src 'self' https://www.googleapis.com/drive/v3/ https://www.googleapis.com/upload/drive/v3/ https://accounts.google.com/gsi/ https://oauth2.googleapis.com/revoke
+img-src 'self' data:
+style-src 'self'
+font-src 'self'
+manifest-src 'self'
+worker-src 'self'
+object-src 'none'
+base-uri 'none'
+form-action 'none'
+require-trusted-types-for 'script'
+trusted-types app

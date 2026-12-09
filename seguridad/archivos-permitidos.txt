@@ -9,6 +9,7 @@ README.md
 .npmrc
 package.json
 package-lock.json
+tsconfig.json
 compose.yaml
 entorno/Dockerfile
 entorno/Dockerfile.dockerignore
@@ -19,8 +20,28 @@ entorno/chromium.txt
 scripts/revisar-bloqueo.mjs
 scripts/revisar-archivos.mjs
 scripts/servir.mjs
+scripts/compilar.mjs
+scripts/revisiones.mjs
+scripts/iconos.mjs
+scripts/reglas.mjs
 scripts/ganchos/pre-commit
 scripts/ganchos/pre-push
 seguridad/archivos-permitidos.txt
 seguridad/rutas-sensibles.txt
 seguridad/correo-autor.txt
+seguridad/politica-contenido.txt
+# Código de la app: solo estas extensiones, en src/ y src/trabajadores/.
+src/*.html
+src/*.css
+src/*.ts
+src/*.tsx
+src/trabajadores/*.ts
+src/trabajadores/tsconfig.json
+# Pruebas: unitarias, en navegador y los casos que deben fallar de las reglas.
+pruebas/unidad/*.test.mjs
+pruebas/navegador/playwright.config.mjs
+pruebas/navegador/*.spec.mjs
+pruebas/reglas/casos/**/*.ts
+pruebas/reglas/casos/**/*.tsx
+pruebas/reglas/casos/**/*.mjs
+pruebas/reglas/casos/src/extension.txt

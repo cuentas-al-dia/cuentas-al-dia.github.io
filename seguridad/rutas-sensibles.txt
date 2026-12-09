@@ -10,6 +10,13 @@ package.json
 package-lock.json
 scripts/**
 seguridad/**
-# Desde la etapa D: la plantilla de index.html, la política aprobada, el service worker,
-# el worker de SQLite y el script contra marcos. Desde I1: la sincronización, la importación
-# y la autorización con Google.
+tsconfig.json
+# Desde la etapa D: las plantillas de HTML, el script y el estilo contra marcos, la política de
+# Trusted Types, el service worker y el worker de SQLite (la política aprobada ya está en seguridad/).
+src/index.html
+src/privacidad.html
+src/contra-marcos.ts
+src/contra-marcos.css
+src/confianza.ts
+src/trabajadores/**
+# Desde I1: la sincronización, la importación y la autorización con Google.

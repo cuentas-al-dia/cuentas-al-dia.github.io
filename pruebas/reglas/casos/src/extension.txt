@@ -1,0 +1,1 @@
+Caso que debe fallar: regla extension (archivo de otra extensión en src/).
