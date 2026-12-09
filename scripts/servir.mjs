@@ -2,10 +2,10 @@
 // Corre en el contenedor y escucha en el puerto 8080 del contenedor; compose.yaml lo publica
 // solo en 127.0.0.1 del PC. Solo GET y HEAD, solo archivos dentro de dist y sin caché.
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 
-const RAIZ = '/app/dist';
+const RAIZ = await realpath('/app/dist');
 const PUERTO = 8080;
 const HOSTS = new Set([`127.0.0.1:${PUERTO}`, `localhost:${PUERTO}`]);
 const TIPOS = {
@@ -35,7 +35,10 @@ createServer(async (peticion, respuesta) => {
   const archivo = normalize(join(RAIZ, ruta));
   if (!archivo.startsWith(RAIZ + sep)) return respuesta.writeHead(404).end();
   try {
-    const datos = await readFile(archivo);
+    // Un enlace dentro de dist no sirve archivos de fuera: se compara la ruta real (revisión EC-12).
+    const real = await realpath(archivo);
+    if (!real.startsWith(RAIZ + sep)) return respuesta.writeHead(404).end();
+    const datos = await readFile(real);
     respuesta.writeHead(200, {
       'content-type': TIPOS[extname(archivo)] ?? 'application/octet-stream',
       'cache-control': 'no-store',

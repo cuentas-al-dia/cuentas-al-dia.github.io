@@ -13,6 +13,7 @@ compose.yaml
 entorno/Dockerfile
 entorno/Dockerfile.dockerignore
 entorno/playwright.mjs
+entorno/sonda.mjs
 entorno/verificar.sh
 entorno/chromium.txt
 scripts/revisar-bloqueo.mjs

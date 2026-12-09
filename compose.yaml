@@ -14,6 +14,9 @@ x-base: &base
   init: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
+  # Topes de procesos y de memoria (revisión EC-12).
+  pids_limit: 1024
+  mem_limit: 4g
 
 x-app: &app
   type: bind
@@ -46,8 +49,11 @@ services:
       - test-results:/app/test-results
 
   # Servidor estático propio sobre dist, sin node_modules. Publica solo en 127.0.0.1.
+  # Sistema de archivos de solo lectura: no escribe nada (revisión EC-12).
   servir:
     <<: *base
+    read_only: true
+    tmpfs: [/tmp]
     volumes:
       - *app
       - dist:/app/dist:ro

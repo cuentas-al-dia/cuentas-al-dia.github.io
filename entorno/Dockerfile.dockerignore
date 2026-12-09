@@ -1,5 +1,7 @@
-# Al contexto de construcción solo entran estos tres archivos.
+# Al contexto de construcción solo entran estos cinco archivos.
 *
 !.npmrc
 !package-lock.json
 !entorno/playwright.mjs
+!entorno/sonda.mjs
+!scripts/revisar-bloqueo.mjs

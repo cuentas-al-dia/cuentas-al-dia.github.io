@@ -23,14 +23,15 @@ echo "Servicio: $modo"
 uid=$(id -u)
 if [ "$uid" = 1000 ]; then ok E1 "uid $uid"; else falla E1 "uid $uid"; fi
 
-# E2: sin capacidades y sin poder ganar privilegios.
+# E2: sin capacidades, sin poder ganar privilegios y con el perfil seccomp por defecto (EC-12).
 cap_eff=$(awk '/^CapEff/ {print $2}' /proc/self/status)
 cap_bnd=$(awk '/^CapBnd/ {print $2}' /proc/self/status)
 nnp=$(awk '/^NoNewPrivs/ {print $2}' /proc/self/status)
-if [ "$cap_eff" = 0000000000000000 ] && [ "$cap_bnd" = 0000000000000000 ] && [ "$nnp" = 1 ]; then
-  ok E2 "CapEff y CapBnd en cero, NoNewPrivs 1"
+seccomp=$(awk '/^Seccomp:/ {print $2}' /proc/self/status)
+if [ "$cap_eff" = 0000000000000000 ] && [ "$cap_bnd" = 0000000000000000 ] && [ "$nnp" = 1 ] && [ "$seccomp" = 2 ]; then
+  ok E2 "CapEff y CapBnd en cero, NoNewPrivs 1, Seccomp 2"
 else
-  falla E2 "CapEff $cap_eff, CapBnd $cap_bnd, NoNewPrivs $nnp"
+  falla E2 "CapEff $cap_eff, CapBnd $cap_bnd, NoNewPrivs $nnp, Seccomp $seccomp"
 fi
 
 # E3: git no entrega credenciales.
@@ -120,19 +121,11 @@ if [ "$modo" = sinred ]; then
     ok E11 "sin red"
   fi
 else
-  # I0-3: el demonio de Docker sin TLS no responde, y qué servicios del PC responden.
-  for p in "$@"; do
-    if node -e "const s = require('node:net').connect({ host: 'host.docker.internal', port: Number(process.argv[1]), timeout: 3000 }); s.on('connect', () => process.exit(0)); s.on('timeout', () => process.exit(1)); s.on('error', () => process.exit(1));" "$p"; then
-      r=responde
-    else
-      r="no responde"
-    fi
-    if [ "$p" = 2375 ]; then
-      if [ "$r" = "no responde" ]; then ok I0-3 "host.docker.internal:2375 no responde"; else falla I0-3 "host.docker.internal:2375 responde"; fi
-    else
-      info I0-3 "host.docker.internal:$p $r"
-    fi
-  done
+  # I0-3 y EC-9: el primer puerto (el demonio de Docker sin TLS) no debe responder; los demás
+  # dicen qué servicios del PC responden. La sonda es la misma que corre al construir.
+  prohibido=$1
+  shift
+  node entorno/sonda.mjs "$prohibido" -- "$@" || fallas=$((fallas + 1))
 fi
 
 echo "Fallas: $fallas"
