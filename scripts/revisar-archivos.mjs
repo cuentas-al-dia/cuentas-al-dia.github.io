@@ -1,45 +1,38 @@
-// Reglas 1 y 3 de 03-herramientas.md §4 (revisiones I0-6 e I0-12):
+// Reglas 1 y 3 de 03-herramientas.md §4 (revisiones I0-6 e I0-12), y el registro de las rutas
+// sensibles (revisión I0-5):
 // - autoría: el autor y el confirmador de cada commit son exactamente el correo de
 //   seguridad/correo-autor.txt, leídos del objeto del commit (un .mailmap no los disfraza);
 // - lista blanca: cada archivo coincide con seguridad/archivos-permitidos.txt, y no hay enlaces
 //   ni submódulos;
-// - en pre-push, además: ni etiquetas, ni borrar ramas, ni un remoto con usuario@.
-// Sin dependencias. Corre en el PC desde los ganchos de git y, desde la etapa E, en la CI.
+// - en pre-push, además: ni etiquetas, ni borrar ramas, ni un remoto con usuario@; y al subir a
+//   main, cada ruta sensible del commit con su revisión registrada (revisión EV-5);
+// - registro: cada ruta sensible de un commit tiene en seguridad/revisiones.json el SHA-256 de su
+//   contenido en ese commit (scripts/listas.mjs).
+// Sin dependencias. Corre en el PC desde los ganchos de git y en la CI.
 // Uso: node scripts/revisar-archivos.mjs pre-commit
 //      node scripts/revisar-archivos.mjs pre-push <remoto> <url>   (refs por la entrada estándar)
-//      node scripts/revisar-archivos.mjs historia
+//      node scripts/revisar-archivos.mjs historia [commit]   (sin commit: todas las referencias)
+//      node scripts/revisar-archivos.mjs registro <commit>
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { leerPatrones, REGISTRO, revisarRegistro } from './listas.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 
-function aRegex(patron) {
-  let r = '';
-  for (let i = 0; i < patron.length; i++) {
-    const c = patron[i];
-    if (c === '*' && patron[i + 1] === '*') {
-      if (patron[i + 2] === '/') { r += '(?:.*/)?'; i += 2; } else { r += '.*'; i += 1; }
-    } else if (c === '*') {
-      r += '[^/]*';
-    } else {
-      r += c.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
-    }
-  }
-  return new RegExp(`^${r}$`);
-}
-
-const permitidos = readFileSync('seguridad/archivos-permitidos.txt', 'utf8')
-  .split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map(aRegex);
+const permitidos = leerPatrones(readFileSync('seguridad/archivos-permitidos.txt', 'utf8'));
 const correo = readFileSync('seguridad/correo-autor.txt', 'utf8').trim();
 if (!/^\d+\+[^@\s]+@users\.noreply\.github\.com$/.test(correo)) {
   throw new Error('seguridad/correo-autor.txt no tiene un noreply de GitHub con ID');
 }
 
-// Líneas "modo sha etapa\truta" (ls-files -s) o "modo tipo sha\truta" (ls-tree -r).
+// Líneas "modo sha etapa\truta" (ls-files -s) o "modo tipo sha\truta" (ls-tree -r). El objeto
+// solo vale en las de ls-tree.
 function entradas(salida) {
   return salida.split('\0').filter(Boolean).map((linea) => {
     const tab = linea.indexOf('\t');
-    return { modo: linea.slice(0, tab).split(' ')[0], ruta: linea.slice(tab + 1) };
+    const campos = linea.slice(0, tab).split(' ');
+    return { modo: campos[0], objeto: campos[2], ruta: linea.slice(tab + 1) };
   });
 }
 
@@ -73,6 +66,29 @@ function revisarCommits(shas) {
   return [...new Set(shas)].flatMap(revisarCommit);
 }
 
+// El registro, leído del mismo commit que se revisa: la lista de rutas sensibles, el registro y el
+// contenido de cada archivo son los de ese commit, no los de la carpeta de trabajo.
+function revisarRegistroDe(commit) {
+  const donde = `registro en ${commit.slice(0, 7)}`;
+  const leer = (ruta) => {
+    try { return git('show', `${commit}:${ruta}`); } catch { return null; }
+  };
+  const lista = leer('seguridad/rutas-sensibles.txt');
+  const texto = leer(REGISTRO);
+  if (lista === null || texto === null) return [`${donde}: faltan seguridad/rutas-sensibles.txt o ${REGISTRO}`];
+  let registro;
+  try { registro = JSON.parse(texto); } catch { return [`${donde}: ${REGISTRO} no es JSON válido`]; }
+  const sensibles = leerPatrones(lista);
+  const archivos = entradas(git('ls-tree', '-r', '-z', commit)).map(({ objeto, ruta }) => {
+    const hace = sensibles.some((p) => p.test(ruta)) || Object.hasOwn(registro?.archivos ?? {}, ruta);
+    const sha256 = hace
+      ? createHash('sha256').update(execFileSync('git', ['cat-file', 'blob', objeto], { maxBuffer: 256 * 1024 * 1024 })).digest('hex')
+      : undefined;
+    return { ruta, sha256 };
+  });
+  return revisarRegistro(archivos, sensibles, registro).map((e) => `${donde}: ${e}`);
+}
+
 const [modo, remoto, url] = process.argv.slice(2);
 let errores;
 if (modo === 'pre-commit') {
@@ -88,13 +104,17 @@ if (modo === 'pre-commit') {
     // Las etiquetas no se suben: su autor (tagger) no lo revisa nadie (revisión EC-7).
     if (refRemoto?.startsWith('refs/tags/')) { errores.push(`subir la etiqueta ${refRemoto} no se permite`); continue; }
     if (/^0+$/.test(shaLocal)) { errores.push(`borrar ${refLocal} en el remoto no se permite`); continue; }
+    // A main, que publica, solo llega un commit con todas sus rutas sensibles revisadas (EV-5).
+    if (refRemoto === 'refs/heads/main') errores.push(...revisarRegistroDe(shaLocal));
     shas.push(...git('rev-list', shaLocal).split('\n').filter(Boolean));
   }
   errores.push(...revisarCommits(shas));
 } else if (modo === 'historia') {
-  errores = revisarCommits(git('rev-list', '--all').split('\n').filter(Boolean));
+  errores = revisarCommits(git('rev-list', remoto ?? '--all').split('\n').filter(Boolean));
+} else if (modo === 'registro' && remoto) {
+  errores = revisarRegistroDe(git('rev-parse', '--verify', `${remoto}^{commit}`).trim());
 } else {
-  console.error('Uso: node scripts/revisar-archivos.mjs pre-commit | pre-push <remoto> <url> | historia');
+  console.error('Uso: node scripts/revisar-archivos.mjs pre-commit | pre-push <remoto> <url> | historia [commit] | registro <commit>');
   process.exit(2);
 }
 

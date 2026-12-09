@@ -1,0 +1,11 @@
+# Falla: el trabajo no declara sus permisos.
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo hola

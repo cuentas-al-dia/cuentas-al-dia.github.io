@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  leerPolitica, listaDePrecarga, metaPolitica, reemplazarMarcadores, revisarHtml, revisarScript, rutaSegura, textoSeguro,
+  leerPolitica, listaDePrecarga, metaPolitica, reemplazarMarcadores, revisarEstructura, revisarHtml, revisarScript, rutaSegura, textoSeguro,
 } from '../../scripts/revisiones.mjs';
 
 const politica = leerPolitica(readFileSync('seguridad/politica-contenido.txt', 'utf8'));
@@ -32,6 +32,7 @@ test('revisarHtml falla con cada cosa en línea o con la política fuera de luga
     'script sin src': html(`${metaPolitica(politica)}<script>alert(1)</script>`),
     'script con src y contenido': html(`${metaPolitica(politica)}<script src="/a.js">x</script>`),
     'script de otro origen': html(`${metaPolitica(politica)}<script src="https://otro.example/a.js"></script>`),
+    'script de otro origen sin esquema': html(`${metaPolitica(politica)}<script src="//otro.example/a.js"></script>`),
     'etiqueta style': html(`${metaPolitica(politica)}<style>p{}</style>`),
     'atributo style': html(metaPolitica(politica), '<p style="color:red">x</p>'),
     'atributo de evento': html(metaPolitica(politica), '<img src="/a.png" onerror="x()">'),
@@ -70,6 +71,32 @@ test('revisarScript encuentra eval, new Function e importScripts', () => {
   assert.ok(revisarScript('new Function("return 1")', { esWorker: false }).length);
   assert.ok(revisarScript('importScripts("https://x/a.js")', { esWorker: true }).length);
   assert.deepEqual(revisarScript('importScripts("x")', { esWorker: false }), []);
+});
+
+test('en los workers, revisarScript también encuentra eval sin llamar, Function e import() (revisión ED-7)', () => {
+  const enWorker = (codigo) => revisarScript(codigo, { esWorker: true });
+  assert.deepEqual(enWorker('const a = x.evaluate(1); new URL("a.wasm", import.meta.url); obj.import(2); MiFunction(3);'), []);
+  for (const malo of ['self.eval("1")', 'globalThis.eval("1")', '(0,eval)("1")', 'const e = eval;', 'Function("return 1")()', 'a=Function ("x")', 'import("https://otro/a.js")', 'await import ("./a.js")']) {
+    assert.ok(enWorker(malo).length, `debería fallar en un worker: ${malo}`);
+  }
+  assert.deepEqual(revisarScript('self.eval("1"); import("./a.js")', { esWorker: false }), []);
+});
+
+test('revisarEstructura exige sw.js en la raíz y el worker de SQLite junto a su .wasm (revisión ED-2)', () => {
+  const opciones = { versionSqlite: '3.54.1-build1', rutaWorker: '/assets/sqlite-3.54.1-build1/sqlite-AB12.js' };
+  const bien = ['/', '/sw.js', '/assets/sqlite-3.54.1-build1/sqlite-AB12.js', '/assets/sqlite-3.54.1-build1/sqlite3.wasm'];
+  assert.deepEqual(revisarEstructura(bien, opciones), []);
+  const casos = {
+    'sw.js no está en la raíz': [bien.filter((r) => r !== '/sw.js').concat('/assets/sw-AB12.js'), opciones],
+    'el worker de SQLite no está en su carpeta': [bien, { ...opciones, rutaWorker: '/assets/sqlite-AB12.js' }],
+    'el worker de SQLite no está en su carpeta ': [bien, { ...opciones, rutaWorker: '/assets/sqlite-3.54.1-build1/x/sqlite-AB12.js' }],
+    'falta el worker de SQLite': [bien.filter((r) => !r.endsWith('.js') || r === '/sw.js'), opciones],
+    'falta sqlite3.wasm junto al worker': [bien.filter((r) => !r.endsWith('.wasm')), opciones],
+  };
+  for (const [esperado, [rutas, op]] of Object.entries(casos)) {
+    const errores = revisarEstructura(rutas, op);
+    assert.ok(errores.some((e) => e.startsWith(esperado.trim())), `${esperado}: ${errores.join(' | ')}`);
+  }
 });
 
 test('listaDePrecarga ordena, rechaza repetidos y no incluye sw.js', () => {

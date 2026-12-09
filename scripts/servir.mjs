@@ -1,11 +1,14 @@
 // Servidor estático propio para dist, sin dependencias (03-herramientas.md §3, servicio servir).
 // Corre en el contenedor y escucha en el puerto 8080 del contenedor; compose.yaml lo publica
-// solo en 127.0.0.1 del PC. Solo GET y HEAD, solo archivos dentro de dist y sin caché.
+// solo en 127.0.0.1 del PC. En la CI lo arrancan las pruebas en Chromium. Solo GET y HEAD, solo
+// archivos dentro de dist y sin caché.
 import { createServer } from 'node:http';
 import { readFile, realpath } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const RAIZ = await realpath('/app/dist');
+// dist junto a scripts/: /app/dist en el contenedor y la carpeta del repositorio en la CI.
+const RAIZ = await realpath(fileURLToPath(new URL('../dist', import.meta.url)));
 const PUERTO = 8080;
 const HOSTS = new Set([`127.0.0.1:${PUERTO}`, `localhost:${PUERTO}`]);
 const TIPOS = {

@@ -1,0 +1,28 @@
+# Falla: ci-verde depende de b, pero no exige que b haya pasado.
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo a
+  b:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo b
+  ci-verde:
+    if: ${{ always() }}
+    needs: [a, b]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - run: |
+          test "${{ needs.a.result }}" = "success"
+          echo "${{ needs.b.result }}"

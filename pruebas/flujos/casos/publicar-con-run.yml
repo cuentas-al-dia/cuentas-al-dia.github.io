@@ -1,0 +1,17 @@
+# Falla: el trabajo que publica tiene un paso run: (podría pedir el token OIDC y publicar a mano).
+name: caso
+on:
+  push:
+    branches: [main]
+permissions: {}
+jobs:
+  publicar:
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - run: echo hola
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346

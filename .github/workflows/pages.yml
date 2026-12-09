@@ -1,0 +1,73 @@
+# Publicación en GitHub Pages (03-herramientas.md §4 en el repositorio de documentos; plan 07, paso 5).
+# Solo con un push a main: repite la CI, compila otra vez, compara la huella de dist con la de la CI
+# y publica en el entorno github-pages, que espera la aprobación de David.
+# Las reglas de este archivo las revisa scripts/revisar-flujos.mjs (regla 5).
+name: pages
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  compilar:
+    name: compilar
+    needs: [ci]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: Edad, origen e integridad del archivo de bloqueo (regla 2)
+        run: node scripts/revisar-bloqueo.mjs
+      - name: Instalar las dependencias
+        run: npm ci --no-audit --no-fund
+      - name: Firmas del registro
+        run: npm audit signatures
+      - name: Compilar y comparar la huella con la de la CI
+        env:
+          HUELLA_CI: ${{ needs.ci.outputs.huella }}
+        run: |
+          mkdir dist
+          salida=$(node scripts/compilar.mjs)
+          printf '%s\n' "$salida"
+          huella=$(printf '%s\n' "$salida" | sed -n 's/^Huella de dist: \([0-9a-f]\{64\}\)$/\1/p')
+          test -n "$huella"
+          test "$huella" = "$HUELLA_CI"
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist/
+
+  publicar:
+    name: publicar
+    needs: [compilar]
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

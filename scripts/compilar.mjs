@@ -12,7 +12,7 @@ import { join, relative } from 'node:path';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { COLOR_FONDO, png } from './iconos.mjs';
 import {
-  leerPolitica, listaDePrecarga, metaPolitica, reemplazarMarcadores, revisarHtml, revisarScript, rutaSegura, textoSeguro,
+  leerPolitica, listaDePrecarga, metaPolitica, reemplazarMarcadores, revisarEstructura, revisarHtml, revisarScript, rutaSegura, textoSeguro,
 } from './revisiones.mjs';
 import { textos } from '../src/textos.ts';
 
@@ -155,8 +155,7 @@ for (const archivo of archivos(DIST).filter((f) => f.endsWith('.js'))) {
   const esWorker = r === '/sw.js' || r === rutaWorker;
   for (const e of revisarScript(readFileSync(archivo, 'utf8'), { esWorker })) errores.push(`${r}: ${e}`);
 }
-if (!rutaWorker.startsWith(`/assets/sqlite-${versionSqlite}/`)) errores.push('el worker de SQLite no está en su carpeta');
-if (!archivos(DIST).map(ruta).includes(`/assets/sqlite-${versionSqlite}/sqlite3.wasm`)) errores.push('falta sqlite3.wasm junto al worker');
+errores.push(...revisarEstructura(archivos(DIST).map(ruta), { versionSqlite, rutaWorker }));
 if (errores.length) {
   console.error(`Compilación rechazada (${errores.length}); dist quedó vacía:\n- ${errores.join('\n- ')}`);
   process.exit(1);

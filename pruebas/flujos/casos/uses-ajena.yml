@@ -1,0 +1,13 @@
+# Falla: una acción que no es de GitHub, aunque vaya por SHA.
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: otra/accion@3d3c42e5aac5ba805825da76410c181273ba90b1

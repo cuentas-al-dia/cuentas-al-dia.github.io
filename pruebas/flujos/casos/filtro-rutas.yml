@@ -1,0 +1,14 @@
+# Falla: un filtro de rutas deja el check obligatorio en "Pending".
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['src/**']
+permissions: {}
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo hola

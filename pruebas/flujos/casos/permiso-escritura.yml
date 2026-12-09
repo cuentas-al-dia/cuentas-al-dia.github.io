@@ -1,0 +1,13 @@
+# Falla: un trabajo que no publica pide escritura.
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - run: echo hola

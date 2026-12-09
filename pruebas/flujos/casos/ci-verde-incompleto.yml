@@ -1,0 +1,27 @@
+# Falla: ci-verde no depende de todos los demás trabajos.
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo a
+  b:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo b
+  ci-verde:
+    if: ${{ always() }}
+    needs: [a]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - run: |
+          test "${{ needs.a.result }}" = "success"

@@ -1,0 +1,13 @@
+# Falla: una expresión con texto ajeno dentro de run: (inyección de órdenes).
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo "${{ github.event.head_commit.message }}"

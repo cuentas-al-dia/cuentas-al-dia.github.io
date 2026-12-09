@@ -1,6 +1,6 @@
 // Pruebas en Chromium sobre lo compilado, con la política activa (06-plan-etapa-d.md, paso 8).
-// Corren en el contenedor sin red (subcomando navegador): el servidor propio, scripts/servir.mjs,
-// sirve dist en 127.0.0.1 dentro del mismo contenedor.
+// Corren en el contenedor sin red (subcomando navegador) y en la CI: el servidor propio,
+// scripts/servir.mjs, sirve dist en 127.0.0.1 en la misma máquina.
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
@@ -12,6 +12,8 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   forbidOnly: true,
+  // Falla si las pruebas dejan dist distinta de lo compilado (revisión ED-4).
+  globalSetup: './dist-intacta.mjs',
   retries: 0,
   timeout: 30_000,
   use: {

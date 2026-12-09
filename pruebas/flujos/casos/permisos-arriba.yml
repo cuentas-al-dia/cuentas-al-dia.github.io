@@ -1,0 +1,13 @@
+# Falla: permisos amplios arriba.
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: write-all
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo hola

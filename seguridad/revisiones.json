@@ -1,0 +1,9 @@
+{
+  "nota": "Registro de revisiones de las rutas sensibles (seguridad/rutas-sensibles.txt; 03-herramientas.md §4; revisión I0-5). Cada ruta sensible del commit lleva el SHA-256 de su contenido y la revisión de revisor-seguridad que lo vio. La CI (trabajo registro) y el gancho pre-push, al subir a main, fallan si falta una, si cambió o si sobra. Es un control contra el olvido, no contra un atacante. Los archivos de las revisiones están en el repositorio privado de documentos.",
+  "revisiones": {
+    "etapa-c": "Etapa C de I0 y su verificación corta (2026-12-08): revision-seguridad-etapa-c.md y revision-seguridad-etapa-c-verificacion.md",
+    "etapa-d": "Etapa D de I0 (2026-12-08): revision-seguridad-etapa-d.md, con lo que condicionaba el cierre aplicado en el commit 3764188",
+    "ec7": "Verificación corta de EC-7 (2026-12-08): revision-seguridad-ec7-verificacion.md; el pre-push rechaza las etiquetas (commit d6af9d0)"
+  },
+  "archivos": {}
+}

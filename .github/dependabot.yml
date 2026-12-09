@@ -1,0 +1,23 @@
+# Dependabot (03-herramientas.md §4 en el repositorio de documentos; revisión I0-11).
+# Sus PR fallan la CI a propósito, porque su autor no es el noreply de David: sirven de aviso, y
+# Claude reproduce la actualización en un commit propio. La espera de 3 días es la de D-025.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 3
+  - package-ecosystem: "docker"
+    directory: "/entorno"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 3

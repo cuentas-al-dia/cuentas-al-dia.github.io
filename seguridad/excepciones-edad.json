@@ -1,0 +1,4 @@
+{
+  "nota": "Excepciones a la edad mínima de 3 días, solo para versiones que corrigen un aviso de seguridad (03-herramientas.md §4; revisión I0-11). Cada entrada: paquete, version, integrity (la del archivo de bloqueo), aviso (GHSA o CVE), publicada y vence (ISO en UTC; vence a más tardar 3 días después de publicada) y revision (la de revisor-seguridad). Solo quitan la edad: nunca el origen ni la integridad. scripts/revisar-bloqueo.mjs falla con una entrada vencida o que no coincida con el archivo de bloqueo o con el registro.",
+  "excepciones": []
+}

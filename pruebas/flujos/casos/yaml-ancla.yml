@@ -1,0 +1,13 @@
+# Falla: el lector no admite anclas ni alias.
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+jobs:
+  a:
+    runs-on: &maquina ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo hola

@@ -1,0 +1,119 @@
+# CI de la app (03-herramientas.md §4 en el repositorio de documentos; plan 07, paso 5).
+# Corre en cada push fuera de main y, llamada por pages.yml, antes de cada publicación.
+# Su último trabajo, ci-verde, es el único check que exige la regla de main.
+# Las reglas de este archivo las revisa scripts/revisar-flujos.mjs (regla 5).
+name: ci
+
+on:
+  push:
+    branches-ignore: [main]
+  workflow_call:
+    outputs:
+      huella:
+        description: Huella de dist en el trabajo verificar
+        value: ${{ jobs.verificar.outputs.huella }}
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  historia:
+    name: historia
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: Autoría y lista blanca en cada commit de la historia (reglas 1 y 3)
+        run: node scripts/revisar-archivos.mjs historia "$GITHUB_SHA"
+
+  registro:
+    name: registro
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: Cada ruta sensible con su revisión registrada (seguridad/revisiones.json)
+        run: node scripts/revisar-archivos.mjs registro "$GITHUB_SHA"
+
+  verificar:
+    name: verificar
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      huella: ${{ steps.compilar.outputs.huella }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: El .npmrc de la app rige
+        run: |
+          test "$(npm config get ignore-scripts)" = true
+          test "$(npm config get min-release-age)" = 3
+          test "$(npm config get allow-git)" = none
+          test "$(npm config get allow-remote)" = none
+          test "$(npm config get allow-file)" = none
+      - name: Edad, origen e integridad del archivo de bloqueo (regla 2)
+        run: node scripts/revisar-bloqueo.mjs
+      - name: Instalar las dependencias
+        run: npm ci --no-audit --no-fund
+      - name: Firmas del registro
+        run: npm audit signatures
+      - name: Tipos
+        run: |
+          node node_modules/typescript/bin/tsc -p tsconfig.json
+          node node_modules/typescript/bin/tsc -p src/trabajadores/tsconfig.json
+      - name: Reglas del código (regla 4) y de los flujos (regla 5)
+        run: |
+          node scripts/reglas.mjs
+          node scripts/revisar-flujos.mjs
+      - name: Pruebas unitarias
+        run: node --test "pruebas/unidad/*.test.mjs"
+      - name: Compilar y revisar lo compilado (regla 6)
+        id: compilar
+        run: |
+          mkdir dist
+          salida=$(node scripts/compilar.mjs)
+          printf '%s\n' "$salida"
+          huella=$(printf '%s\n' "$salida" | sed -n 's/^Huella de dist: \([0-9a-f]\{64\}\)$/\1/p')
+          test -n "$huella"
+          echo "huella=$huella" >> "$GITHUB_OUTPUT"
+      - name: Chromium de Playwright
+        run: node node_modules/@playwright/test/cli.js install --with-deps chromium
+      - name: Pruebas en Chromium
+        run: node node_modules/@playwright/test/cli.js test --config pruebas/navegador/playwright.config.mjs
+
+  ci-verde:
+    name: ci-verde
+    if: ${{ always() }}
+    needs: [historia, registro, verificar]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Todas las comprobaciones pasaron
+        run: |
+          test "${{ needs.historia.result }}" = "success"
+          test "${{ needs.registro.result }}" = "success"
+          test "${{ needs.verificar.result }}" = "success"

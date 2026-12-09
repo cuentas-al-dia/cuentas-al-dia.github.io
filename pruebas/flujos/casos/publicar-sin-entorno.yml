@@ -1,0 +1,14 @@
+# Falla: publica sin el entorno github-pages, que es el que tiene el revisor (T1 de 03 §5).
+name: caso
+on:
+  push:
+    branches: [main]
+permissions: {}
+jobs:
+  publicar:
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346

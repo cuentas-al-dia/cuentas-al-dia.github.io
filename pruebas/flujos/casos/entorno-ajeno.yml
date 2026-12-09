@@ -1,0 +1,14 @@
+# Falla: un trabajo que no publica declara un entorno, que GitHub crearía sin reglas (T4 de 03 §5).
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    environment: otro
+    steps:
+      - run: echo hola

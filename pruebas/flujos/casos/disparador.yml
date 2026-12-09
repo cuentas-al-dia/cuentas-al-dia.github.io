@@ -1,0 +1,12 @@
+# Falla: pull_request_target corre con permisos del repositorio sobre código ajeno.
+name: caso
+on:
+  pull_request_target:
+permissions: {}
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo hola

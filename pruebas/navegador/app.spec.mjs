@@ -2,8 +2,12 @@
 // Cada prueba usa un contexto nuevo: almacenamiento, service worker y base empiezan vacíos.
 import { expect, test } from '@playwright/test';
 import { readFileSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-const SW = '/app/dist/sw.js';
+// dist de la app, en el contenedor (/app/dist) y en la CI. Lo que estas pruebas escriben ahí lo
+// restauran al final, y dist-intacta.mjs falla si algo quedó distinto (revisión ED-4).
+const DIST = fileURLToPath(new URL('../../dist/', import.meta.url));
+const SW = `${DIST}sw.js`;
 const ESPERA_BASE = { timeout: 20_000 };
 
 // Violaciones de la política (evento securitypolicyviolation) y la consola de las páginas y de los
@@ -101,7 +105,7 @@ test('dentro de un marco de otro origen no se muestra, no abre la base y no regi
   context.on('request', (r) => pedidos.push(r.url()));
   // La página de afuera la sirve el servidor real como localhost: otro origen, pero local. Una página
   // inventada por Playwright cuenta como pública, y Chrome no deja abrir 127.0.0.1 dentro de ella.
-  const ajena = '/app/dist/marco-ajeno.html';
+  const ajena = `${DIST}marco-ajeno.html`;
   writeFileSync(ajena, '<!DOCTYPE html><iframe src="http://127.0.0.1:8080/" width="400" height="300"></iframe>');
   try {
     await page.goto('http://localhost:8080/marco-ajeno.html');
@@ -207,7 +211,7 @@ test('el manifiesto y los íconos', async ({ request }) => {
 });
 
 test('servir: un enlace dentro de dist responde 404 (EC-12)', async ({ request }) => {
-  const enlace = '/app/dist/enlace-prueba';
+  const enlace = `${DIST}enlace-prueba`;
   symlinkSync('/etc/hostname', enlace);
   try {
     expect((await request.get('/enlace-prueba')).status()).toBe(404);

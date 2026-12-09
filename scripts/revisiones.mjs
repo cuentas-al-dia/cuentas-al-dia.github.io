@@ -52,7 +52,8 @@ export function revisarHtml(html, directivas) {
   const politicas = html.match(/http-equiv\s*=\s*"?content-security-policy/gi) ?? [];
   if (politicas.length !== 1) errores.push(`hay ${politicas.length} políticas en el HTML; debe haber una`);
   for (const etiqueta of html.match(/<script\b[^>]*>/gi) ?? []) {
-    if (!/\ssrc="\/[^"]+"/i.test(etiqueta)) errores.push(`script sin src propio: ${etiqueta}`);
+    // "//otro/a.js" no es propio: es otro origen con el mismo esquema (revisión ED-7).
+    if (!/\ssrc="\/(?!\/)[^"]+"/i.test(etiqueta)) errores.push(`script sin src propio: ${etiqueta}`);
   }
   for (const contenido of html.match(/<script\b[^>]*>([\s\S]*?)<\/script>/gi) ?? []) {
     if (!/^<script\b[^>]*><\/script>$/i.test(contenido)) errores.push('script con contenido en línea');
@@ -65,12 +66,34 @@ export function revisarHtml(html, directivas) {
   return errores;
 }
 
-// Código compilado: sin eval, sin new Function y, en los workers, sin importScripts.
+// Código compilado: sin eval ni new Function. Los workers no tienen política de contenido, así que
+// esta revisión es su única barrera contra eval y contra código de otros orígenes (revisión ED-7):
+// en ellos además se rechazan eval como palabra (también self.eval y (0,eval)), Function( con o
+// sin new, import( dinámico e importScripts(. Sirve contra errores propios, no contra una
+// dependencia maliciosa.
 export function revisarScript(codigo, { esWorker }) {
   const errores = [];
   if (/(^|[^.\w$])eval\s*\(/.test(codigo)) errores.push('llama a eval');
   if (/new\s+Function\s*\(/.test(codigo)) errores.push('usa new Function');
-  if (esWorker && /importScripts\s*\(/.test(codigo)) errores.push('usa importScripts');
+  if (esWorker) {
+    if (/(^|[^\w$])eval($|[^\w$])/.test(codigo)) errores.push('nombra eval');
+    if (/(^|[^\w$.])Function\s*\(/.test(codigo)) errores.push('llama a Function');
+    if (/(^|[^\w$.])import\s*\(/.test(codigo)) errores.push('usa import() dinámico');
+    if (/importScripts\s*\(/.test(codigo)) errores.push('usa importScripts');
+  }
+  return errores;
+}
+
+// Lo que tiene un lugar fijo en dist (03 §4, regla 6; revisión ED-2): sw.js en la raíz y sin hash,
+// porque su dirección es la que registra la app y no puede cambiar entre versiones; y el worker de
+// SQLite en la carpeta de su versión, junto a su sqlite3.wasm.
+export function revisarEstructura(rutas, { versionSqlite, rutaWorker }) {
+  const errores = [];
+  const carpeta = `/assets/sqlite-${versionSqlite}/`;
+  if (!rutas.includes('/sw.js')) errores.push('sw.js no está en la raíz con ese nombre exacto');
+  if (!rutaWorker.startsWith(carpeta) || rutaWorker.slice(carpeta.length).includes('/')) errores.push('el worker de SQLite no está en su carpeta');
+  else if (!rutas.includes(rutaWorker)) errores.push('falta el worker de SQLite');
+  if (!rutas.includes(`${carpeta}sqlite3.wasm`)) errores.push('falta sqlite3.wasm junto al worker');
   return errores;
 }
 
