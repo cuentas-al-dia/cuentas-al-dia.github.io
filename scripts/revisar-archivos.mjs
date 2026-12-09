@@ -2,7 +2,8 @@
 // - autoría: el autor y el confirmador de cada commit son exactamente el correo de
 //   seguridad/correo-autor.txt, leídos del objeto del commit (un .mailmap no los disfraza);
 // - lista blanca: cada archivo coincide con seguridad/archivos-permitidos.txt, y no hay enlaces
-//   ni submódulos.
+//   ni submódulos;
+// - en pre-push, además: ni etiquetas, ni borrar ramas, ni un remoto con usuario@.
 // Sin dependencias. Corre en el PC desde los ganchos de git y, desde la etapa E, en la CI.
 // Uso: node scripts/revisar-archivos.mjs pre-commit
 //      node scripts/revisar-archivos.mjs pre-push <remoto> <url>   (refs por la entrada estándar)
@@ -83,7 +84,9 @@ if (modo === 'pre-commit') {
   const lineas = readFileSync(0, 'utf8').split('\n').filter(Boolean);
   const shas = [];
   for (const linea of lineas) {
-    const [refLocal, shaLocal] = linea.split(' ');
+    const [refLocal, shaLocal, refRemoto] = linea.split(' ');
+    // Las etiquetas no se suben: su autor (tagger) no lo revisa nadie (revisión EC-7).
+    if (refRemoto?.startsWith('refs/tags/')) { errores.push(`subir la etiqueta ${refRemoto} no se permite`); continue; }
     if (/^0+$/.test(shaLocal)) { errores.push(`borrar ${refLocal} en el remoto no se permite`); continue; }
     shas.push(...git('rev-list', shaLocal).split('\n').filter(Boolean));
   }
