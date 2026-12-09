@@ -30,11 +30,19 @@ async function arrancar(): Promise<void> {
   const aviso = setTimeout(() => avisar({ tipo: 'esperando' }), ESPERA_ANTES_DE_AVISAR_MS);
   await navigator.locks.request(CANDADO, async () => {
     clearTimeout(aviso);
-    await abrir();
+    try {
+      await abrir();
+    } catch (error) {
+      avisarError(error);
+    }
+    // El candado queda tomado mientras el worker viva, también si la base no abrió: si se soltara,
+    // otra ventana intentaría abrir los archivos que este worker todavía tiene (revisión ED-9).
     await new Promise<never>(() => {});
   });
 }
 
-arrancar().catch((error: unknown) => {
+function avisarError(error: unknown): void {
   avisar({ tipo: 'error', detalle: error instanceof Error ? error.message : String(error) });
-});
+}
+
+arrancar().catch(avisarError);

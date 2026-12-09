@@ -6,19 +6,27 @@ import { readFileSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 const SW = '/app/dist/sw.js';
 const ESPERA_BASE = { timeout: 20_000 };
 
-// Violaciones de la política (evento securitypolicyviolation) y errores de la consola.
+// Violaciones de la política (evento securitypolicyviolation) y la consola de las páginas y de los
+// workers: el de SQLite y el service worker no tienen política propia (revisión ED-2, punto 3).
 test.beforeEach(async ({ context }, info) => {
   info.errores = [];
   info.advertencias = [];
-  context.on('console', (m) => { if (m.type() === 'warning') info.advertencias.push(m.text()); });
+  const escuchar = (origen) => (m) => {
+    if (m.type() === 'error') info.errores.push(`${origen}: ${m.text()}`);
+    if (m.type() === 'warning') info.advertencias.push(`${origen}: ${m.text()}`);
+  };
+  const vigilarPagina = (pagina) => pagina.on('worker', (w) => w.on('console', escuchar(`worker ${w.url()}`)));
+  context.pages().forEach(vigilarPagina);
+  context.on('page', vigilarPagina);
+  context.on('serviceworker', (w) => w.on('console', escuchar(`service worker ${w.url()}`)));
+  context.on('console', escuchar('página'));
+  context.on('weberror', (e) => info.errores.push(`página: ${String(e.error())}`));
   await context.addInitScript(() => {
     globalThis.__violaciones = [];
     document.addEventListener('securitypolicyviolation', (e) => {
       globalThis.__violaciones.push(`${e.violatedDirective} ${e.blockedURI}`);
     });
   });
-  context.on('console', (m) => { if (m.type() === 'error') info.errores.push(m.text()); });
-  context.on('weberror', (e) => info.errores.push(String(e.error())));
 });
 
 const violaciones = (page) => page.evaluate(() => globalThis.__violaciones);
@@ -146,8 +154,11 @@ test('C7: qué hace style-src con style.cssText y con el atributo style (medici�
     return { cssText: getComputedStyle(conCssText).outlineWidth, atributo: getComputedStyle(conAtributo).outlineWidth };
   });
   await page.waitForTimeout(300);
-  console.log(`C7 · style.cssText: ${r.cssText}; setAttribute('style'): ${r.atributo}; violaciones: ${JSON.stringify(await violaciones(page))}`);
+  const vistas = await violaciones(page);
+  console.log(`C7 · style.cssText: ${r.cssText}; setAttribute('style'): ${r.atributo}; violaciones: ${JSON.stringify(vistas)}`);
   expect(r.atributo).not.toBe('9px');
+  // Control positivo: el oyente de violaciones sí capta una cuando la hay (revisión ED-2, punto 2).
+  expect(vistas.some((v) => v.startsWith('style-src-attr'))).toBe(true);
 });
 
 test('Trusted Types está activo: sin la política app, cada sumidero falla', async ({ page }) => {
@@ -171,8 +182,11 @@ test('Trusted Types está activo: sin la política app, cada sumidero falla', as
       segundaApp: await intentar(() => trustedTypes.createPolicy('app', { createHTML: (s) => s })),
     };
   });
-  console.log(`Trusted Types · ${JSON.stringify(r)}`);
+  await page.waitForTimeout(300);
+  const vistas = await violaciones(page);
+  console.log(`Trusted Types · ${JSON.stringify(r)}; violaciones: ${JSON.stringify(vistas)}`);
   for (const [sumidero, resultado] of Object.entries(r)) expect(resultado, sumidero).not.toBe('pasó');
+  expect(vistas.some((v) => v.startsWith('require-trusted-types-for'))).toBe(true);
 });
 
 test('la política de privacidad abre sin violaciones', async ({ page }, info) => {

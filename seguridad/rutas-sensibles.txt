@@ -19,4 +19,11 @@ src/contra-marcos.ts
 src/contra-marcos.css
 src/confianza.ts
 src/trabajadores/**
+# Revisión ED-10: la segunda capa contra marcos, el registro del service worker, la creación del
+# worker y sus mensajes, y las pruebas (debilitar una prueba de un control deja la CI en verde).
+src/main.tsx
+src/actualizacion.ts
+src/base.ts
+src/mensajes-base.ts
+pruebas/**
 # Desde I1: la sincronización, la importación y la autorización con Google.

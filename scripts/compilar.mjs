@@ -23,7 +23,15 @@ const sha256 = (datos) => createHash('sha256').update(datos).digest('hex');
 const ruta = (archivo) => `/${relative(DIST, archivo).replace(/\\/g, '/')}`;
 
 // dist/ es un volumen: se vacía su contenido, no la carpeta.
-for (const entrada of readdirSync(DIST)) rmSync(join(DIST, entrada), { recursive: true });
+const vaciarDist = () => {
+  for (const entrada of readdirSync(DIST)) rmSync(join(DIST, entrada), { recursive: true });
+};
+vaciarDist();
+// Una compilación que falla, por una revisión o por cualquier error, no queda en dist: servir no
+// debe servirla (revisión ED-3).
+process.on('exit', (codigo) => {
+  if (codigo !== 0) vaciarDist();
+});
 
 const comunes = { bundle: true, minify: true, metafile: true, target: OBJETIVO, platform: 'browser', logLevel: 'warning', charset: 'utf8' };
 const salidas = (resultado) => Object.keys(resultado.metafile.outputs).filter((f) => !f.endsWith('.map'));
@@ -150,7 +158,7 @@ for (const archivo of archivos(DIST).filter((f) => f.endsWith('.js'))) {
 if (!rutaWorker.startsWith(`/assets/sqlite-${versionSqlite}/`)) errores.push('el worker de SQLite no está en su carpeta');
 if (!archivos(DIST).map(ruta).includes(`/assets/sqlite-${versionSqlite}/sqlite3.wasm`)) errores.push('falta sqlite3.wasm junto al worker');
 if (errores.length) {
-  console.error(`Compilación rechazada (${errores.length}):\n- ${errores.join('\n- ')}`);
+  console.error(`Compilación rechazada (${errores.length}); dist quedó vacía:\n- ${errores.join('\n- ')}`);
   process.exit(1);
 }
 
