@@ -1,0 +1,18 @@
+# Falla: NEL (U+0085). YAML 1.1 lo toma como salto de línea, y lo que sigue en el comentario sería
+# una clave (revisión EE-3).
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      # nota      continue-on-error: true
+      - run: echo hola

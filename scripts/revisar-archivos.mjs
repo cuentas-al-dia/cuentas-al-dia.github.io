@@ -5,7 +5,9 @@
 // - lista blanca: cada archivo coincide con seguridad/archivos-permitidos.txt, y no hay enlaces
 //   ni submódulos;
 // - en pre-push, además: ni etiquetas, ni borrar ramas, ni un remoto con usuario@; y al subir a
-//   main, cada ruta sensible del commit con su revisión registrada (revisión EV-5);
+//   main, cada ruta sensible del commit con su revisión registrada (revisión EV-5). También imprime
+//   las rutas sensibles que cambian desde el main del remoto, con su revisión, y se niega si ese
+//   main no existe en este equipo: alguien más lo movió (revisión EE-5, punto 4);
 // - registro: cada ruta sensible de un commit tiene en seguridad/revisiones.json el SHA-256 de su
 //   contenido en ese commit (scripts/listas.mjs).
 // Sin dependencias. Corre en el PC desde los ganchos de git y en la CI.
@@ -16,7 +18,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { leerPatrones, REGISTRO, revisarRegistro } from './listas.mjs';
+import { cambiosSensibles, esSensible, leerPatrones, REGISTRO, revisarRegistro } from './listas.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 
@@ -66,27 +68,53 @@ function revisarCommits(shas) {
   return [...new Set(shas)].flatMap(revisarCommit);
 }
 
-// El registro, leído del mismo commit que se revisa: la lista de rutas sensibles, el registro y el
-// contenido de cada archivo son los de ese commit, no los de la carpeta de trabajo.
-function revisarRegistroDe(commit) {
-  const donde = `registro en ${commit.slice(0, 7)}`;
+// La lista de rutas sensibles y el registro, leídos del mismo commit que se revisa, no de la carpeta
+// de trabajo. Devuelve { sensibles, registro } o { error }.
+function datosDe(commit) {
   const leer = (ruta) => {
     try { return git('show', `${commit}:${ruta}`); } catch { return null; }
   };
   const lista = leer('seguridad/rutas-sensibles.txt');
   const texto = leer(REGISTRO);
-  if (lista === null || texto === null) return [`${donde}: faltan seguridad/rutas-sensibles.txt o ${REGISTRO}`];
-  let registro;
-  try { registro = JSON.parse(texto); } catch { return [`${donde}: ${REGISTRO} no es JSON válido`]; }
-  const sensibles = leerPatrones(lista);
+  if (lista === null || texto === null) return { error: `faltan seguridad/rutas-sensibles.txt o ${REGISTRO}` };
+  try { return { sensibles: leerPatrones(lista), registro: JSON.parse(texto) }; } catch { return { error: `${REGISTRO} no es JSON válido` }; }
+}
+
+// El registro de un commit: el contenido de cada archivo sensible es el de ese commit.
+function revisarRegistroDe(commit) {
+  const donde = `registro en ${commit.slice(0, 7)}`;
+  const { sensibles, registro, error } = datosDe(commit);
+  if (error) return [`${donde}: ${error}`];
   const archivos = entradas(git('ls-tree', '-r', '-z', commit)).map(({ objeto, ruta }) => {
-    const hace = sensibles.some((p) => p.test(ruta)) || Object.hasOwn(registro?.archivos ?? {}, ruta);
+    const hace = esSensible(ruta, sensibles) || Object.hasOwn(registro?.archivos ?? {}, ruta);
     const sha256 = hace
       ? createHash('sha256').update(execFileSync('git', ['cat-file', 'blob', objeto], { maxBuffer: 256 * 1024 * 1024 })).digest('hex')
       : undefined;
     return { ruta, sha256 };
   });
   return revisarRegistro(archivos, sensibles, registro).map((e) => `${donde}: ${e}`);
+}
+
+// Lo que cambia en main: las rutas sensibles entre el main del remoto (remoto, el SHA que git le pasa
+// al gancho) y el commit que se sube, con su revisión. Las imprime y devuelve los errores.
+const ARBOL_VACIO = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+const tipoDe = (objeto) => {
+  try { return execFileSync('git', ['cat-file', '-t', objeto], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; }
+};
+function cambiosAMain(remoto, commit) {
+  const nuevo = /^0+$/.test(remoto);
+  if (!nuevo && tipoDe(remoto) !== 'commit') {
+    return [`main en el remoto está en ${remoto}, que no es un commit de este equipo: alguien más movió main. No se sube; es el incidente de 03-herramientas.md §4, paso 7`];
+  }
+  const { sensibles, registro, error } = datosDe(commit);
+  if (error) return [`cambios hacia main: ${error}`];
+  const cambiadas = git('diff', '--name-only', '--no-renames', '-z', nuevo ? ARBOL_VACIO : remoto, commit).split('\0').filter(Boolean);
+  const presentes = new Set(git('ls-tree', '-r', '-z', '--name-only', commit).split('\0').filter(Boolean));
+  const lista = cambiosSensibles(cambiadas, sensibles, registro, presentes);
+  const desde = nuevo ? 'el repositorio vacío' : remoto.slice(0, 7);
+  console.log(`Rutas sensibles que cambian en main, de ${desde} a ${commit.slice(0, 7)}: ${lista.length}`);
+  for (const { ruta, revision } of lista) console.log(`- ${ruta} · ${revision ?? 'sin revisión registrada'}`);
+  return [];
 }
 
 const [modo, remoto, url] = process.argv.slice(2);
@@ -100,12 +128,17 @@ if (modo === 'pre-commit') {
   const lineas = readFileSync(0, 'utf8').split('\n').filter(Boolean);
   const shas = [];
   for (const linea of lineas) {
-    const [refLocal, shaLocal, refRemoto] = linea.split(' ');
+    const [refLocal, shaLocal, refRemoto, shaRemoto] = linea.split(' ');
     // Las etiquetas no se suben: su autor (tagger) no lo revisa nadie (revisión EC-7).
     if (refRemoto?.startsWith('refs/tags/')) { errores.push(`subir la etiqueta ${refRemoto} no se permite`); continue; }
     if (/^0+$/.test(shaLocal)) { errores.push(`borrar ${refLocal} en el remoto no se permite`); continue; }
-    // A main, que publica, solo llega un commit con todas sus rutas sensibles revisadas (EV-5).
-    if (refRemoto === 'refs/heads/main') errores.push(...revisarRegistroDe(shaLocal));
+    // A main, que publica, solo llega un commit con todas sus rutas sensibles revisadas (EV-5), y
+    // antes se muestra qué rutas sensibles cambian (EE-5, punto 4).
+    if (refRemoto === 'refs/heads/main') {
+      if (!/^[0-9a-f]{40}$/.test(shaRemoto ?? '')) errores.push(`git no dio el SHA de main en el remoto (${shaRemoto ?? 'nada'})`);
+      else errores.push(...cambiosAMain(shaRemoto, shaLocal));
+      errores.push(...revisarRegistroDe(shaLocal));
+    }
     shas.push(...git('rev-list', shaLocal).split('\n').filter(Boolean));
   }
   errores.push(...revisarCommits(shas));

@@ -1,0 +1,17 @@
+# Falla: un if: false salta la comprobación y el trabajo queda en éxito (revisión EE-4).
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo hola
+        if: false

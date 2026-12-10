@@ -45,6 +45,8 @@ src/*.ts
 src/*.tsx
 src/trabajadores/*.ts
 src/trabajadores/tsconfig.json
+# El nombre y la descripción de la app, como datos para el título y el manifiesto (revisión EE-5).
+src/manifiesto.json
 # Pruebas: unitarias, en navegador y los casos que deben fallar de las reglas.
 pruebas/unidad/*.test.mjs
 pruebas/navegador/playwright.config.mjs

@@ -1,0 +1,18 @@
+# Falla: un secreto dentro de format(), que la búsqueda de "secrets" no veía (revisión EE-4).
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo hola
+        env:
+          HUELLA_CI: ${{ format('{0}', secrets.CLAVE) }}

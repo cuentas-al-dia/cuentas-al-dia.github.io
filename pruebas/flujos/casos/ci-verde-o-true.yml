@@ -1,0 +1,25 @@
+# Falla: ci-verde nombra cada trabajo, pero "|| true" lo deja en verde siempre (revisión EE-4).
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo a
+  ci-verde:
+    if: ${{ always() }}
+    needs: [a]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Todas las comprobaciones pasaron
+        run: |
+          test "${{ needs.a.result }}" = "success" || true

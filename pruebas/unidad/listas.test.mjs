@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { aRegex, leerPatrones, REGISTRO, revisarRegistro } from '../../scripts/listas.mjs';
+import { aRegex, cambiosSensibles, esSensible, leerPatrones, REGISTRO, revisarRegistro } from '../../scripts/listas.mjs';
 
 const H = (c) => c.repeat(64);
 const sensibles = leerPatrones('# comentario\nscripts/**\n.github/**\nseguridad/**\n');
@@ -64,6 +64,33 @@ test('una ruta con nombre de propiedad de Object no engaña al registro', () => 
   const errores = revisarRegistro(conProto, sensibles, r);
   assert.ok(errores.includes('scripts/__proto__: ruta sensible sin revisión registrada'));
   assert.ok(errores.includes('scripts/constructor: ruta sensible sin revisión registrada'));
+});
+
+test('el mínimo fijo es sensible aunque la lista del commit lo quite (EE-5, punto 1)', () => {
+  for (const ruta of ['.github/workflows/ci.yml', 'scripts/x.mjs', 'seguridad/rutas-sensibles.txt', '.npmrc', 'package.json',
+    'package-lock.json', 'compose.yaml', 'entorno/Dockerfile']) {
+    assert.ok(esSensible(ruta, []), ruta);
+  }
+  assert.ok(!esSensible(REGISTRO, []));
+  assert.ok(!esSensible('src/app.tsx', []));
+  assert.ok(esSensible('src/app.tsx', leerPatrones('src/*.tsx')));
+  // Un commit que vacía su lista y cambia un flujo sin registrarlo no pasa.
+  const errores = revisarRegistro([{ ruta: '.github/workflows/ci.yml', sha256: H('b') }], [], { revisiones: {}, archivos: {} });
+  assert.deepEqual(errores, ['.github/workflows/ci.yml: ruta sensible sin revisión registrada']);
+});
+
+test('cambiosSensibles: solo las sensibles, en orden y sin repetir, con su revisión o "borrada" (EE-5, punto 4)', () => {
+  const registro = bueno();
+  const presentes = new Set(archivos.map((a) => a.ruta).concat('package.json'));
+  const cambiadas = ['src/app.tsx', 'scripts/a.mjs', 'package.json', 'scripts/viejo.mjs', REGISTRO, 'scripts/a.mjs', '.github/workflows/ci.yml'];
+  assert.deepEqual(cambiosSensibles(cambiadas, sensibles, registro, presentes), [
+    { ruta: '.github/workflows/ci.yml', revision: 'r1' },
+    { ruta: 'package.json', revision: null },
+    { ruta: 'scripts/a.mjs', revision: 'r1' },
+    { ruta: 'scripts/viejo.mjs', revision: 'borrada' },
+  ]);
+  assert.deepEqual(cambiosSensibles(['scripts/__proto__'], sensibles, registro, new Set(['scripts/__proto__'])), [{ ruta: 'scripts/__proto__', revision: null }]);
+  assert.deepEqual(cambiosSensibles(['scripts/a.mjs'], sensibles, null, new Set(['scripts/a.mjs'])), [{ ruta: 'scripts/a.mjs', revision: null }]);
 });
 
 test('el registro real tiene la forma esperada', () => {

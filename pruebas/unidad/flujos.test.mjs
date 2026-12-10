@@ -25,12 +25,33 @@ const QUE_FALLAN = {
   'dos-publicadores.yml': /hay 2 trabajos que publican/,
   'entorno-ajeno.yml': /solo el trabajo que publica declara un entorno/,
   'ci-verde-incompleto.yml': /ci-verde depende de todos los demás trabajos \(a, b\), no de a/,
-  'ci-verde-sin-prueba.yml': /ci-verde no exige el éxito de b/,
-  'expresion-en-run.yml': /expresión no admitida en run: \$\{\{ github\.event/,
-  'secreto.yml': /usa secretos o github\.token/,
+  'ci-verde-sin-prueba.yml': /ci-verde lleva un solo paso, solo con name y run/,
+  'expresion-en-run.yml': /expresión no admitida: \$\{\{ github\.event\.head_commit\.message \}\}/,
+  'secreto.yml': /expresión no admitida: \$\{\{ secrets\.CLAVE \}\}/,
   'trabajo-reutilizable-ajeno.yml': /uses de trabajo no admitido/,
   'yaml-ancla.yml': /línea 9: valor no admitido: &maquina/,
   'yaml-clave-repetida.yml': /línea 12: clave repetida: permissions/,
+  // Revisión EE-3: el lector de YAML.
+  'yaml-apostrofo.yml': /expresión no admitida: \$\{\{ github\.event\.head_commit\.message \}\}/,
+  'yaml-nel.yml': /línea 17: carácter no admitido U\+0085 \(NEL\)/,
+  'yaml-lista-anidada.yml': /línea 6: valor no admitido: - main/,
+  // Revisiones EE-4 y ER-4: listas cerradas.
+  'expresion-format.yml': /expresión no admitida: \$\{\{ format\('\{0\}', secrets\.CLAVE\) \}\}/,
+  'expresion-tojson.yml': /expresión no admitida: \$\{\{ toJSON\(github\) \}\}/,
+  'defaults-shell.yml': /arriba va defaults: run: shell: bash, y nada más/,
+  'if-en-paso.yml': /trabajo a: paso 1: clave no admitida: if/,
+  'if-en-trabajo.yml': /trabajo a: solo ci-verde lleva if/,
+  'ci-verde-o-true.yml': /ci-verde lleva un solo paso, solo con name y run/,
+  'accion-no-listada.yml': /acción no admitida o sin SHA completo: actions\/cache@/,
+  'with-mayusculas.yml': /actions\/checkout no admite with: Persist-Credentials/,
+  'deploy-artifact-name.yml': /actions\/deploy-pages no admite with: artifact_name/,
+  'env-node-options.yml': /variable de entorno no admitida: NODE_OPTIONS/,
+  'runs-on.yml': /trabajo a: runs-on va fijo en ubuntu-24\.04/,
+  'cadena-publicacion.yml': /el flujo que publica va así/,
+  'upload-fuera.yml': /trabajo a: actions\/upload-pages-artifact solo va en compilar, en el flujo que publica/,
+  'disparador-dispatch.yml': /disparador no admitido: repository_dispatch/,
+  'workflow-call-inputs.yml': /workflow_call solo lleva outputs/,
+  'on-lista.yml': /on va como mapa, con push o workflow_call/,
 };
 
 for (const [caso, esperado] of Object.entries(QUE_FALLAN)) {
@@ -81,4 +102,24 @@ test('leerYaml falla con tabuladores, mapas en línea, alias y sangría inespera
   assert.throws(() => leerYaml('a: *ancla'), /valor no admitido/);
   assert.throws(() => leerYaml('a: 1\n  b: 2'), /sangría inesperada/);
   assert.throws(() => leerYaml('a: !!str 1'), /valor no admitido/);
+});
+
+test('leerYaml: el apóstrofo doble en comillas simples y los finales de línea de Windows (EE-3)', () => {
+  assert.deepEqual(leerYaml("a: 'x'' # y'\r\nb: 'z' # comentario\r\n"), { a: "x' # y", b: 'z' });
+  assert.throws(() => leerYaml("a: 'x'y'"), /valor no admitido/);
+  assert.throws(() => leerYaml("a: 'x''"), /valor no admitido/);
+});
+
+test('leerYaml falla con caracteres de control, LS, PS, BOM y valores que empiezan como otra estructura (EE-3)', () => {
+  assert.throws(() => leerYaml('a: 1\rb: 2'), /línea 1: carácter no admitido U\+000D \(retorno de carro\)/);
+  assert.throws(() => leerYaml('a: 1\n# x\u2028b: 2'), /línea 2: carácter no admitido U\+2028/);
+  assert.throws(() => leerYaml('a: 1\u2029'), /U\+2029/);
+  assert.throws(() => leerYaml('\ufeffa: 1'), /U\+FEFF \(BOM\)/);
+  assert.throws(() => leerYaml('a: x\u0000'), /U\+0000/);
+  assert.throws(() => leerYaml('a: x\u007f'), /U\+007F/);
+  assert.throws(() => leerYaml('a: - x'), /valor no admitido: - x/);
+  assert.throws(() => leerYaml('a: ? x'), /valor no admitido: \? x/);
+  assert.throws(() => leerYaml('a: -'), /valor no admitido: -/);
+  assert.throws(() => leerYaml('a:\n  - - x'), /valor no admitido: - x/);
+  assert.deepEqual(leerYaml('a: -1\nb: --x'), { a: '-1', b: '--x' });
 });

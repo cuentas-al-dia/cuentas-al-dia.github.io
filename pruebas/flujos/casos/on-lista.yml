@@ -1,0 +1,14 @@
+# Falla: on como lista no deja revisar las ramas de push, y cuela otros disparadores (revisión ER-4).
+name: caso
+on: [push, repository_dispatch]
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo hola

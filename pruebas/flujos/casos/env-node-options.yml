@@ -1,0 +1,18 @@
+# Falla: NODE_OPTIONS hace que node cargue otro código antes del script.
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: node scripts/reglas.mjs
+        env:
+          NODE_OPTIONS: --require ./otro.js

@@ -1,0 +1,17 @@
+# Falla: solo ci-verde lleva if; en otro trabajo, un if lo salta (revisión EE-4).
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  a:
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo hola

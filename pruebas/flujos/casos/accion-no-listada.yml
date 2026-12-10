@@ -1,0 +1,17 @@
+# Falla: una acción de GitHub fijada por SHA, pero fuera de la lista: actions/cache permite
+# envenenar la caché (revisión EE-4).
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/cache@0123456789abcdef0123456789abcdef01234567

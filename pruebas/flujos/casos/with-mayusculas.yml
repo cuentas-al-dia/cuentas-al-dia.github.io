@@ -1,0 +1,20 @@
+# Falla: la misma entrada con otra capitalización llegaría a la acción como INPUT_PERSIST-CREDENTIALS
+# (revisión EE-4).
+name: caso
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          Persist-Credentials: true

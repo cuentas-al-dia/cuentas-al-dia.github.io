@@ -4,26 +4,31 @@
 // - venir de https://registry.npmjs.org/, con la dirección exacta de su versión;
 // - traer integrity sha512, igual a la que publica el registro;
 // - tener 3 días o más desde su publicación en el registro (campo time), salvo una excepción
-//   vigente de seguridad/excepciones-edad.json (revisión I0-11), que solo quita la edad.
-// Sin dependencias. Necesita red.
+//   vigente de seguridad/excepciones-edad.json (revisión I0-11), que solo quita la edad. La
+//   revisión de cada excepción es un ID de "revisiones" en seguridad/revisiones.json (EE-5).
+// Sin dependencias, ni siquiera de scripts/listas.mjs: la imagen copia este archivo solo. Necesita red.
 // Uso: node scripts/revisar-bloqueo.mjs [package-lock.json] [seguridad/excepciones-edad.json]
 //   Si el archivo de excepciones no existe (en la construcción de la imagen), no hay excepciones.
 import { existsSync, readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 
 const REGISTRO = 'https://registry.npmjs.org/';
+const REVISIONES = 'seguridad/revisiones.json';
 const DIA_MS = 24 * 60 * 60 * 1000;
 const EDAD_MINIMA_DIAS = 3;
 const CLAVES_EXCEPCION = ['aviso', 'integrity', 'paquete', 'publicada', 'revision', 'vence', 'version'];
 const FECHA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 const AVISO = /^(GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}|CVE-\d{4}-\d{4,})$/;
 
-// datos: el JSON de excepciones; entradas: [{ nombre, version, integrity }] del bloqueo; ahora: ms.
+// datos: el JSON de excepciones; entradas: [{ nombre, version, integrity }] del bloqueo; ahora: ms;
+// revisiones: el objeto "revisiones" de seguridad/revisiones.json (id → qué revisión fue).
 // Devuelve los errores y las versiones exentas ("nombre@version" → fecha de publicación en ms).
-export function revisarExcepciones(datos, entradas, ahora) {
+export function revisarExcepciones(datos, entradas, ahora, revisiones) {
   const errores = [];
   const exentas = new Map();
   if (!Array.isArray(datos?.excepciones)) return { errores: ['el archivo de excepciones no tiene la lista "excepciones"'], exentas };
+  if (!revisiones || typeof revisiones !== 'object' || Array.isArray(revisiones)) {
+    return { errores: [`${REVISIONES} no tiene el objeto "revisiones"`], exentas };
+  }
   for (const [k, x] of datos.excepciones.entries()) {
     const donde = `excepción ${k + 1}`;
     const claves = x && typeof x === 'object' ? Object.keys(x).sort() : [];
@@ -36,6 +41,7 @@ export function revisarExcepciones(datos, entradas, ahora) {
     const vence = FECHA.test(x.vence) ? Date.parse(x.vence) : NaN;
     const antes = errores.length;
     if (!AVISO.test(x.aviso)) errores.push(`${donde} (${nombre}): aviso no válido; va un GHSA o un CVE`);
+    if (!Object.hasOwn(revisiones, x.revision)) errores.push(`${donde} (${nombre}): la revisión ${x.revision} no está en "revisiones" de ${REVISIONES}`);
     if (Number.isNaN(publicada) || Number.isNaN(vence)) errores.push(`${donde} (${nombre}): fecha no válida; va en ISO, en UTC`);
     else {
       if (vence - publicada > EDAD_MINIMA_DIAS * DIA_MS) errores.push(`${donde} (${nombre}): vence más de ${EDAD_MINIMA_DIAS} días después de publicada`);
@@ -90,7 +96,9 @@ async function principal() {
   let exentas = new Map();
   if (existsSync(rutaExcepciones)) {
     const entradas = [...porNombre].flatMap(([nombre, vs]) => vs.map(({ version, integrity }) => ({ nombre, version, integrity })));
-    const r = revisarExcepciones(JSON.parse(readFileSync(rutaExcepciones, 'utf8')), entradas, Date.now());
+    // Sin el registro de revisiones, ninguna excepción vale.
+    const revisiones = existsSync(REVISIONES) ? JSON.parse(readFileSync(REVISIONES, 'utf8')).revisiones : null;
+    const r = revisarExcepciones(JSON.parse(readFileSync(rutaExcepciones, 'utf8')), entradas, Date.now(), revisiones);
     errores.push(...r.errores);
     exentas = r.exentas;
   }
@@ -135,4 +143,6 @@ async function principal() {
   console.log(`Archivo de bloqueo aceptado: ${total} entradas del registro, con integrity y 3 días o más${resumen}${conExcepciones}.`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await principal();
+// Corre salvo cuando lo importa otro módulo, como las pruebas. Si Node no conoce import.meta.main,
+// también corre: falla cerrado (revisión EE-6).
+if (import.meta.main !== false) await principal();

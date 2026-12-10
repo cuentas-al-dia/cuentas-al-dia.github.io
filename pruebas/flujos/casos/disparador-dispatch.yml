@@ -1,0 +1,16 @@
+# Falla: repository_dispatch lo puede disparar el token diario, que solo tiene "Contents", y corre
+# en main (revisión ER-4).
+name: caso
+on:
+  repository_dispatch:
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo hola

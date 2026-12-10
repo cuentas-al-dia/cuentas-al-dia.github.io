@@ -1,0 +1,19 @@
+# Falla: workflow_call solo lleva outputs; con inputs, quien llama mete valores en el flujo
+# (revisión ER-4).
+name: caso
+on:
+  workflow_call:
+    inputs:
+      rama:
+        type: string
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: echo hola

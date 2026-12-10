@@ -1,9 +1,7 @@
 // Textos de la interfaz en español (skill interfaz-financiera, §9): ninguno va escrito en el código.
-// También los lee scripts/compilar.mjs para el título y el manifiesto.
+// El nombre y la descripción de la app, que van en el título y en el manifiesto, están en
+// src/manifiesto.json: compilar los lee como datos y no ejecuta este archivo (revisión EE-5).
 export const textos = {
-  nombre: 'Finanzas',
-  nombreCorto: 'Finanzas',
-  descripcion: 'Tus finanzas personales, guardadas en tu equipo.',
   titulo: 'Estado de la app',
   version: 'Versión',
   almacenamiento: 'Almacenamiento permanente',

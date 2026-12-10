@@ -14,7 +14,6 @@ import { COLOR_FONDO, png } from './iconos.mjs';
 import {
   leerPolitica, listaDePrecarga, metaPolitica, reemplazarMarcadores, revisarEstructura, revisarHtml, revisarScript, rutaSegura, textoSeguro,
 } from './revisiones.mjs';
-import { textos } from '../src/textos.ts';
 
 const DIST = 'dist';
 const SQLITE = 'node_modules/@sqlite.org/sqlite-wasm';
@@ -32,6 +31,15 @@ vaciarDist();
 process.on('exit', (codigo) => {
   if (codigo !== 0) vaciarDist();
 });
+
+// Nombre y descripción de la app, para el título y el manifiesto: datos, no código. Así compilar no
+// ejecuta nada de src/, que no es una ruta sensible (revisión EE-5, punto 2).
+const CLAVES_NOMBRES = ['descripcion', 'nombre', 'nombreCorto'];
+const nombres = JSON.parse(readFileSync('src/manifiesto.json', 'utf8'));
+if (!nombres || typeof nombres !== 'object' || Array.isArray(nombres) || Object.keys(nombres).sort().join() !== CLAVES_NOMBRES.join()
+  || !CLAVES_NOMBRES.every((c) => typeof nombres[c] === 'string' && /^[^\p{C}]{1,100}$/u.test(nombres[c]))) {
+  throw new Error('src/manifiesto.json lleva exactamente nombre, nombreCorto y descripcion, como texto de 1 a 100 caracteres, sin caracteres de control ni de formato');
+}
 
 const comunes = { bundle: true, minify: true, metafile: true, target: OBJETIVO, platform: 'browser', logLevel: 'warning', charset: 'utf8' };
 const salidas = (resultado) => Object.keys(resultado.metafile.outputs).filter((f) => !f.endsWith('.map'));
@@ -89,9 +97,9 @@ const manifiesto = {
   id: '/',
   start_url: '/',
   scope: '/',
-  name: textos.nombre,
-  short_name: textos.nombreCorto,
-  description: textos.descripcion,
+  name: nombres.nombre,
+  short_name: nombres.nombreCorto,
+  description: nombres.descripcion,
   lang: 'es',
   display: 'standalone',
   background_color: COLOR_FONDO,
@@ -133,7 +141,7 @@ huellaContenido.update(`${plantillaIndex}\0${plantillaPrivacidad}\0${politica.jo
 const version = huellaContenido.digest('hex').slice(0, 12);
 
 // 5. HTML y service worker.
-const valoresHtml = { POLITICA: metaPolitica(politica), TITULO: textoSeguro(textos.nombre), CONTRA_JS: rutas.CONTRA_JS, CONTRA_CSS: rutas.CONTRA_CSS };
+const valoresHtml = { POLITICA: metaPolitica(politica), TITULO: textoSeguro(nombres.nombre), CONTRA_JS: rutas.CONTRA_JS, CONTRA_CSS: rutas.CONTRA_CSS };
 writeFileSync(join(DIST, 'index.html'), reemplazarMarcadores(plantillaIndex, { ...valoresHtml, VERSION: version, JS: rutas.JS, CSS: rutas.CSS }));
 writeFileSync(join(DIST, 'privacidad.html'), reemplazarMarcadores(plantillaPrivacidad, { ...valoresHtml, CSS: rutas.CSS }));
 const precarga = listaDePrecarga(['/', ...archivos(DIST).map(ruta).filter((r) => r !== '/index.html')]);
