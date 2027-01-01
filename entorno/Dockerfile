@@ -7,7 +7,7 @@
 # /opt/navegador/huellas.txt, que el envoltorio compara con entorno/chromium.txt.
 
 # Node 24.23.0 sobre Debian 13, fijado por el digest del índice (Docker Hub, etiqueta del 2026-12-01).
-FROM node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS base
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS base
 
 # El .npmrc de la app como configuración global, antes de cualquier npm: rige también fuera de /app.
 COPY .npmrc /usr/local/etc/npmrc
